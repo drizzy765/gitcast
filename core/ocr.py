@@ -1,7 +1,7 @@
 import os
 import shutil
 import pytesseract
-from PIL import Image
+from PIL import Image, ImageOps
 from pathlib import Path
 from config.settings import get_ocr_threshold, get_tesseract_cmd
 from core.log_stream import stream_log
@@ -47,6 +47,22 @@ else:
 
 # ── OCR runner ────────────────────────────────────────────────────────────────
 
+def _prepare_ocr_image(image: Image.Image) -> Image.Image:
+    """Give Tesseract dark text on a light background for dark screenshots."""
+    if image.mode in ("LA", "RGBA", "PA") or "transparency" in image.info:
+        rgba = image.convert("RGBA")
+        opaque = Image.new("RGBA", rgba.size, "white")
+        opaque.alpha_composite(rgba)
+        grayscale = opaque.convert("L")
+    else:
+        grayscale = image.convert("L")
+
+    histogram = grayscale.histogram()
+    if sum(histogram[:128]) > image.width * image.height / 2:
+        return ImageOps.invert(grayscale)
+    return image.copy()
+
+
 def run_ocr(image_path: str) -> dict:
     """
     Runs Tesseract OCR on the given image.
@@ -68,7 +84,8 @@ def run_ocr(image_path: str) -> dict:
         path = Path(image_path)
         if not path.is_absolute():
             path = BASE_DIR / path
-        img = Image.open(path)
+        with Image.open(path) as screenshot:
+            img = _prepare_ocr_image(screenshot)
 
         # get detailed output including confidence scores per word
         data = pytesseract.image_to_data(
