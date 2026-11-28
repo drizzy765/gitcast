@@ -16,6 +16,22 @@ def _package_version() -> str:
         return "development"
 
 
+def _hotkey_status() -> tuple[bool, str | None]:
+    try:
+        from pynput import keyboard
+
+        listener = keyboard.GlobalHotKeys({})
+        if sys.platform == "darwin" and not listener.IS_TRUSTED:
+            return False, "Allow your terminal in System Settings > Privacy & Security > Accessibility."
+    except (ImportError, OSError):
+        if sys.platform == "darwin":
+            return False, "Install pynput and allow your terminal under Privacy & Security > Accessibility."
+        if sys.platform.startswith("linux"):
+            return False, "Install pynput and run in a supported X11 session with DISPLAY set."
+        return False, "Install pynput and run in a supported desktop session."
+    return True, None
+
+
 def _run_doctor() -> None:
     from core.cloud_client import check_server_health
     from core.ocr import get_tesseract_status
@@ -31,6 +47,10 @@ def _run_doctor() -> None:
     print(f"Tesseract OCR: {'OK' if tesseract['available'] else 'MISSING'}")
     if not tesseract["available"]:
         print(f"  {tesseract['message']}")
+    hotkey_ready, hotkey_hint = _hotkey_status()
+    print(f"Global hotkeys: {'OK' if hotkey_ready else 'UNAVAILABLE'}")
+    if hotkey_hint:
+        print(f"  {hotkey_hint}")
     print("Publishing: configure Twitter keys only when you are ready to post directly to X")
     print(f"GitHub PR publish: {'OK' if GITHUB_TOKEN else 'TOKEN MISSING (optional)'}")
     if not GITHUB_TOKEN:
