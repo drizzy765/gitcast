@@ -44,3 +44,5 @@ Gitcast generates 4 post formats from a single capture.
 * **Sections:** What changed, Why, How, Testing, Notes
 
 **Best for:** Any pull request where you want to explain context beyond just what the diff shows
+
+From the PR tab you can comment on the open pull request for the current branch, replace that PR body, or copy the markdown.

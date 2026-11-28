@@ -26,7 +26,7 @@ Works immediately after installation with zero setup required — Gitcast comes 
 - **Sprint Mode (Deep Work)**: Silently log multiple code captures throughout a long coding session without popups, then synthesize them into a cohesive multi-step "sprint thread" at the end.
 - **Smart Vision AI Fallback**: If local OCR confidence falls below 60%, Gitcast seamlessly routes the screenshot to Gemini Vision for high-accuracy multimodal reading.
 - **Interactive Local Dashboard & Review Room**: Web UI running locally at `http://localhost:8000` with live preview, inline editing, and natural language AI refinement chat.
-- **1-Click Publishing & Clipboard Integration**: Publish directly to X (Twitter) via API v2 with media upload support, or copy pre-formatted markdown to clipboard.
+- **1-Click Publishing & Clipboard Integration**: Publish directly to X (Twitter) via API v2 with media upload support, post the generated PR description to the open pull request for your current branch (comment by default, or replace the PR body), or copy pre-formatted markdown to clipboard.
 - **Bring Your Own Key (BYOK)**: Zero setup required out-of-the-box, plus optional BYOK support for Groq, Gemini, DeepSeek, OpenRouter, and Moonshot/Kimi.
 
 ---
@@ -36,6 +36,7 @@ Works immediately after installation with zero setup required — Gitcast comes 
 ### Step 1: Install Tesseract OCR
 
 Required for local screenshot text extraction. Runs entirely on your device — your code never leaves your computer without permission.
+`pip install gitcast` installs the Python OCR wrapper, but it cannot install the native Tesseract executable into your operating system. Install it separately and run `gitcast doctor` to verify it. README- and git-diff-based generation can still work without OCR; screenshot text extraction cannot.
 
 - **macOS:**
   ```bash
@@ -102,7 +103,7 @@ Or configure keys in the dashboard sidebar under **BYOK**. Get a free Groq key i
   [Dashboard & Review]    ──> http://localhost:8000 (Inline edit, AI refinement, macOS window framing)
            │
            ▼
-  [Publish / Export]      ──> 1-Click X/Twitter API Publish OR Copy to Clipboard
+  [Publish / Export]      ──> 1-Click X/Twitter API Publish, GitHub PR comment or body update, OR Copy to Clipboard
 ```
 
 ### Context Awareness
@@ -166,10 +167,14 @@ Gitcast routes each post format to the optimal provider for performance and outp
 - **Backend**: Python 3.10+, FastAPI, Uvicorn, Pydantic, `httpx`
 - **System & Screen**: `mss`, `Pillow`, `pytesseract`, `pynput`, `plyer`
 - **AI Engine**: Groq, Google Gemini Vision, OpenRouter, Cerebras, DeepSeek
-- **Publishing**: `tweepy` (Twitter/X API v2), Clipboard / Native Web Compose
+- **Publishing**: `tweepy` (Twitter/X API v2), GitHub REST API for PR comments, Clipboard / Native Web Compose
 - **Frontend**: Lightweight responsive dashboard (HTML5, CSS3, JavaScript)
 
 ---
+
+## Works with GitHub
+
+Gitcast posts an AI-generated PR description to the open pull request for your current branch using the GitHub REST API. Comment is the default. You can replace the PR body instead. The token stays in your local env file.
 
 ## Contributing
 
@@ -183,6 +188,7 @@ Contributions are welcome! Please feel free to submit a Pull Request or open an 
 - GitHub: https://github.com/drizzy765/gitcast
 - LinkedIn: https://www.linkedin.com/company/gitcast-dev/
 - Issues: https://github.com/drizzy765/gitcast/issues
+- Support: agorotimilehin05@gmail.com
 
 ---
 

@@ -178,6 +178,13 @@ class PublishRequest(BaseModel):
     format_key: Optional[str] = "deep_tech"
 
 
+class GitHubPublishRequest(BaseModel):
+    post_text: str
+    format_key: Optional[str] = "pr_generator"
+    working_dir: Optional[str] = ""
+    action: Optional[str] = "comment"
+
+
 class WaitlistRequest(BaseModel):
     email: str
 
@@ -589,6 +596,41 @@ async def publish(request: Request, body: PublishRequest, user_id: str = Depends
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Publishing failed: {e}")
+
+
+@router.get("/github/status")
+def github_publish_status(working_dir: str = "", user_id: str = Depends(get_current_user)):
+    """Return whether a GitHub token and an open PR are available."""
+    from publisher.github import github_status
+    return github_status(working_dir)
+
+
+@router.post("/publish/github")
+@limiter.limit("10/minute")
+async def publish_github(request: Request, body: GitHubPublishRequest, user_id: str = Depends(get_current_user)):
+    """Comment on the open pull request, or replace its body."""
+    from publisher.github import publish_pr_description
+    try:
+        post_text = body.post_text or ""
+        result = await asyncio.to_thread(
+            publish_pr_description,
+            post_text,
+            body.working_dir or "",
+            body.action or "comment",
+        )
+        if result.get("success") or result.get("fallback"):
+            github_url = result.get("comment_url") or result.get("pr_url") or ""
+            await safe_save_post({
+                "post_text": post_text,
+                "format_key": sanitize_text(body.format_key or "pr_generator"),
+                "tweet_url": github_url,
+                "fallback": bool(result.get("fallback")),
+                "user_id": user_id,
+                "platform": "github",
+            })
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"GitHub publishing failed: {e}")
 
 
 @router.delete("/screenshot/{filename}")

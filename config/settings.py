@@ -110,12 +110,14 @@ def reload_api_keys() -> None:
     global BYOK_PROVIDER
     global GITCAST_API_URL
     global USING_BASE_KEYS
+    global GITHUB_TOKEN
 
     load_all_dotenvs(override=True)
 
     BYOK_KEY = os.getenv("BYOK_KEY", "")
     BYOK_PROVIDER = os.getenv("BYOK_PROVIDER", "groq")
     GITCAST_API_URL = os.getenv("GITCAST_API_URL", "https://gitcast-api.onrender.com")
+    GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
     USING_BASE_KEYS = not bool(get_active_byok_key())
 
 
@@ -126,6 +128,7 @@ TWITTER_API_SECRET = os.getenv("TWITTER_API_SECRET", "")
 TWITTER_ACCESS_TOKEN = os.getenv("TWITTER_ACCESS_TOKEN", "")
 TWITTER_ACCESS_SECRET = os.getenv("TWITTER_ACCESS_SECRET", "")
 TWITTER_BEARER_TOKEN = os.getenv("TWITTER_BEARER_TOKEN", "")
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
 
 
 DEFAULTS = {
@@ -237,11 +240,13 @@ def validate_api_keys() -> dict:
         "twitter_access_token": bool(TWITTER_ACCESS_TOKEN),
         "twitter_access_secret": bool(TWITTER_ACCESS_SECRET),
         "twitter_bearer_token": bool(TWITTER_BEARER_TOKEN),
+        "github_token": bool(GITHUB_TOKEN),
     }
 
 
 def missing_api_keys() -> list:
-    return [key for key, present in validate_api_keys().items() if not present and key != "byok_key"]
+    optional = {"byok_key", "github_token"}
+    return [key for key, present in validate_api_keys().items() if not present and key not in optional]
 
 
 def ai_provider_key_status() -> dict:

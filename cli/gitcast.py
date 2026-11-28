@@ -19,7 +19,7 @@ def _package_version() -> str:
 def _run_doctor() -> None:
     from core.cloud_client import check_server_health
     from core.ocr import get_tesseract_status
-    from config.settings import get_active_byok_key
+    from config.settings import GITHUB_TOKEN, get_active_byok_key
 
     tesseract = get_tesseract_status()
     cloud = check_server_health()
@@ -32,6 +32,9 @@ def _run_doctor() -> None:
     if not tesseract["available"]:
         print(f"  {tesseract['message']}")
     print("Publishing: configure Twitter keys only when you are ready to post directly to X")
+    print(f"GitHub PR publish: {'OK' if GITHUB_TOKEN else 'TOKEN MISSING (optional)'}")
+    if not GITHUB_TOKEN:
+        print("  Add GITHUB_TOKEN to your env via gitcast --setup to post PR descriptions to GitHub.")
 
 
 def main():

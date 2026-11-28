@@ -2124,7 +2124,8 @@
                         <div class="ascii-box-body" style="padding: 12px; display: flex; flex-direction: column; gap: 8px;">
                             <button class="btn-brutalist btn-primary-brutalist" id="primary-action-btn" onclick="handlePrimaryAction()">[PUBLISH_TO_X ↗]</button>
                             <button class="btn-brutalist" onclick="copyContent()">[COPY_TO_CLIPBOARD]</button>
-                            <div id="pr-copy-section" class="hidden" style="display: flex; flex-direction: column; width: 100%;">
+                            <div id="pr-copy-section" class="hidden" style="display: flex; flex-direction: column; width: 100%; gap: 8px;">
+                                <button class="btn-brutalist" onclick="replacePrBody()" style="width: 100%;">[REPLACE_PR_BODY]</button>
                                 <button class="btn-brutalist" onclick="copyPRWithImages()" style="width: 100%;">[COPY_WITH_IMAGES]</button>
                             </div>
                         </div>
@@ -2203,6 +2204,7 @@
             unverifiedCount: 0,
             historyPosts: [],
             draftPostMeta: {},
+            github: null,
             metricForms: {},
             metricPlatforms: loadMetricPlatforms(),
 	            logs: [],
@@ -3255,8 +3257,9 @@
                 document.getElementById('m-pr-content').innerHTML = parseMarkdown(text);
                 
                 primaryBtn.className = "btn-brutalist";
-                primaryBtn.innerText = "[COPY_MARKDOWN ↗]";
+                applyPrPrimaryLabel();
                 document.getElementById('pr-copy-section').classList.remove('hidden');
+                refreshGithubStatus();
             }
 
             // Custom Brutalist dynamic char limits warn color logic
@@ -3526,6 +3529,65 @@
             }
         }
 
+        function draftWorkingDir() {
+            return (state.draft && state.draft.payload && state.draft.payload.working_dir) || '';
+        }
+
+        function applyPrPrimaryLabel() {
+            const primaryBtn = document.getElementById('primary-action-btn');
+            if (!primaryBtn || state.tab !== 'pr_generator') return;
+            const github = state.github || {};
+            if (github.configured && github.pr_number) {
+                primaryBtn.innerText = `[POST_TO_PR #${github.pr_number} ↗]`;
+            } else if (github.configured) {
+                primaryBtn.innerText = '[COPY_AND_OPEN_COMPARE ↗]';
+            } else {
+                primaryBtn.innerText = '[COPY_MARKDOWN ↗]';
+            }
+        }
+
+        async function refreshGithubStatus() {
+            if (state.tab !== 'pr_generator') return;
+            const now = Date.now();
+            if (state.githubFetchedAt && (now - state.githubFetchedAt) < 15000) {
+                applyPrPrimaryLabel();
+                return;
+            }
+            state.githubFetchedAt = now;
+            const workingDir = draftWorkingDir();
+            const query = workingDir ? `?working_dir=${encodeURIComponent(workingDir)}` : '';
+            const res = await api(`/api/github/status${query}`);
+            if (state.tab !== 'pr_generator') return;
+            state.github = res || { configured: false };
+            applyPrPrimaryLabel();
+        }
+
+        async function publishGithub(action) {
+            const text = state.tabs.pr_generator.text;
+            const res = await api('/api/publish/github', 'POST', {
+                post_text: text,
+                format_key: 'pr_generator',
+                working_dir: draftWorkingDir(),
+                action
+            });
+            if (!res) return;
+            if (res.success && !res.fallback) {
+                const url = res.comment_url || res.pr_url || '';
+                showToast(url ? `Posted to GitHub: ${url}` : 'Posted to GitHub', 'success');
+                updateVimStats();
+                updateHistoryDot();
+                loadHistory();
+            } else if (res.fallback) {
+                showToast(res.error || 'Copied to clipboard', 'info');
+            } else {
+                showToast(res.error || 'GitHub publish failed', 'error');
+            }
+        }
+
+        function replacePrBody() {
+            publishGithub('replace_body');
+        }
+
         async function handlePrimaryAction() {
             const text = state.tabs[state.tab].text;
             if (state.tab === 'deep_tech' || state.tab === 'quick_win') {
@@ -3537,6 +3599,8 @@
                     updateHistoryDot();
                     loadHistory();
                 }
+            } else if (state.tab === 'pr_generator') {
+                await publishGithub('comment');
             } else {
                 copyContent();
             }
