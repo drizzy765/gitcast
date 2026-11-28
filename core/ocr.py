@@ -174,10 +174,10 @@ def filter_browser_chrome(text: str) -> str:
         if any(re.search(p, stripped, re.IGNORECASE)
                for p in noise_patterns):
             continue
-        # skip lines that are mostly symbols/garbage
-        alpha_ratio = sum(c.isalpha() for c in stripped) / \
-            max(len(stripped), 1)
-        if alpha_ratio < 0.5:
+        # skip lines with no alphanumeric content at all (pure symbol
+        # garbage). The old alpha-ratio threshold also dropped legitimate
+        # code lines such as "x = 42", which this filter must preserve.
+        if not any(c.isalnum() for c in stripped):
             continue
         cleaned.append(stripped)
 
