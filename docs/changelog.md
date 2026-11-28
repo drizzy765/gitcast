@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.41 — GitHub PR publish
+
+### Added
+- Post a generated PR description to the open pull request for the current branch. Comment is the default. Replacing the PR body is a separate action.
+- Optional `GITHUB_TOKEN` for a fine-grained personal access token, reported by `gitcast doctor`.
+
 ## v1.0.0 — Initial Release
 
 ### Added

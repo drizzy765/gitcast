@@ -126,6 +126,54 @@ class TestRoutesIntegration(unittest.TestCase):
         self.assertTrue(response.json()["success"])
         mock_generate.assert_awaited_once()
 
+    def test_github_status_without_token_does_not_call_github(self):
+        with patch("config.settings.GITHUB_TOKEN", ""):
+            with patch("publisher.github.httpx.Client") as client:
+                response = self.client.get(
+                    "/api/github/status",
+                    headers={"X-Session-Token": get_token()},
+                )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "configured": False,
+                "owner": None,
+                "repo": None,
+                "branch": None,
+                "pr_number": None,
+                "pr_url": None,
+            },
+        )
+        client.assert_not_called()
+
+    @patch("api.routes.safe_save_post", new_callable=AsyncMock)
+    @patch("publisher.github.publish_pr_description")
+    def test_publish_github_returns_publisher_result(self, mock_publish, mock_save):
+        mock_publish.return_value = {
+            "success": True,
+            "fallback": False,
+            "pr_url": "https://github.com/o/r/pull/12",
+            "comment_url": "https://github.com/o/r/pull/12#issuecomment-1",
+        }
+        response = self.client.post(
+            "/api/publish/github",
+            headers={"X-Session-Token": get_token()},
+            json={
+                "post_text": "What changed",
+                "format_key": "pr_generator",
+                "working_dir": "/tmp/proj",
+                "action": "comment",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["pr_url"], "https://github.com/o/r/pull/12")
+        self.assertEqual(body["comment_url"], "https://github.com/o/r/pull/12#issuecomment-1")
+        self.assertFalse(body["fallback"])
+        mock_publish.assert_called_once()
+        mock_save.assert_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()

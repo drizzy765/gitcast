@@ -54,12 +54,12 @@ if os.path.exists(requirements_path):
 
 setup(
     name="gitcast",
-    version="1.0.40",
+    version="1.0.41",
     description="git diff → published post. under 60 seconds.",
     long_description=long_description,
     long_description_content_type="text/markdown",
     author="Timilehin Agoro",
-    author_email="agorotimilehi05@gmail.com",
+    author_email="agorotimilehin05@gmail.com",
     url="https://github.com/drizzy765/gitcast",
     project_urls={
         "Homepage": "https://github.com/drizzy765/gitcast",

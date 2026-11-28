@@ -27,7 +27,8 @@ AI chips: Corporate tone, Thought leadership, Add statistics, Shorter hook
 ### `[PR_DESCRIPTION]`
 Generates a GitHub PR description from your git diff.
 Format: What changed, Why, How, Testing, Notes.
-Copies to clipboard for pasting into GitHub.
+Comments on the open pull request for the current branch, or replaces the PR body.
+Copy markdown is still available, including copy with local image references.
 AI chips: More technical, Add test details, Simplify language, Add risk notes
 
 ### `[QUICK_WIN]`

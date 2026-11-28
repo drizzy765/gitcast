@@ -74,6 +74,10 @@ def validate_api_key(key: str, provider: str) -> bool:
         return len(value) >= 30
     if name == "openai":
         return value.startswith("sk-") and len(value) >= 40
+    if name == "github":
+        fine_grained = value.startswith("github_pat_")
+        classic = value.startswith("ghp_")
+        return (fine_grained or classic) and len(value) >= 20
     return len(value) >= 20
 
 

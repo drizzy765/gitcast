@@ -86,6 +86,10 @@ your key to Gitcast Cloud.
 * Free tier: Access to 50+ free models
 * Used for: Automatic fallback when other providers hit rate limits
 
+## GitHub personal access token
+
+Posting a PR description to GitHub is optional and stays on your machine. Create a fine-grained PAT and store it as `GITHUB_TOKEN`. Setup, permissions, and the two publish actions are in [GitHub PR publish](github-publish.md).
+
 ## Provider routing
 
 Gitcast automatically routes each task to the best available provider:
