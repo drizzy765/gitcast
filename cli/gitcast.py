@@ -18,6 +18,7 @@ def _package_version() -> str:
 
 def _run_doctor() -> None:
     from core.cloud_client import check_server_health
+    from core.hotkey import check_hotkey_status
     from core.ocr import get_tesseract_status
     from config.settings import GITHUB_TOKEN, get_active_byok_key
 
@@ -31,6 +32,10 @@ def _run_doctor() -> None:
     print(f"Tesseract OCR: {'OK' if tesseract['available'] else 'MISSING'}")
     if not tesseract["available"]:
         print(f"  {tesseract['message']}")
+    hotkey = check_hotkey_status()
+    print(f"Hotkey listener: {'OK' if hotkey['available'] else 'UNAVAILABLE'}")
+    if not hotkey["available"]:
+        print(f"  {hotkey['message']}")
     print("Publishing: configure Twitter keys only when you are ready to post directly to X")
     print(f"GitHub PR publish: {'OK' if GITHUB_TOKEN else 'TOKEN MISSING (optional)'}")
     if not GITHUB_TOKEN:
