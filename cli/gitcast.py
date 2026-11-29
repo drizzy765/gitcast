@@ -5,6 +5,7 @@ import subprocess
 import httpx
 import webbrowser
 from importlib.metadata import PackageNotFoundError, version
+from importlib import import_module
 
 _browser_opened = False
 
@@ -17,18 +18,27 @@ def _package_version() -> str:
 
 
 def _hotkey_status() -> tuple[bool, str | None]:
-    try:
-        from pynput import keyboard
+    macos = sys.platform == "darwin"
+    linux = sys.platform.startswith("linux")
+    if linux:
+        backend = os.getenv("PYNPUT_BACKEND_KEYBOARD") or os.getenv("PYNPUT_BACKEND")
+        if backend in (None, "", "xorg") and not os.getenv("DISPLAY"):
+            if os.getenv("WAYLAND_DISPLAY"):
+                return False, "Use an XWayland session with DISPLAY set; hotkeys are limited to XWayland apps."
+            return False, "Run in an X11 session with DISPLAY set."
 
-        listener = keyboard.GlobalHotKeys({})
-        if sys.platform == "darwin" and not listener.IS_TRUSTED:
-            return False, "Allow your terminal in System Settings > Privacy & Security > Accessibility."
-    except (ImportError, OSError):
-        if sys.platform == "darwin":
+    try:
+        import_module("pynput")
+        trusted = not macos or import_module("Quartz").AXIsProcessTrusted()
+    except Exception:
+        # Optional desktop backends can fail to import with platform-specific exceptions.
+        if macos:
             return False, "Install pynput and allow your terminal under Privacy & Security > Accessibility."
-        if sys.platform.startswith("linux"):
+        if linux:
             return False, "Install pynput and run in a supported X11 session with DISPLAY set."
         return False, "Install pynput and run in a supported desktop session."
+    if not trusted:
+        return False, "Allow your terminal in System Settings > Privacy & Security > Accessibility."
     return True, None
 
 
