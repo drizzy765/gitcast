@@ -14,7 +14,7 @@ rich
 keyboard
 slowapi
 limits
-sentry-sdk[fastapi]
+sentry-sdk[fastapi]<3
 posthog
 plyer
 supabase>=2.4.2
