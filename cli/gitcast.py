@@ -5,6 +5,7 @@ import subprocess
 import httpx
 import webbrowser
 from importlib.metadata import PackageNotFoundError, version
+from importlib import import_module
 
 _browser_opened = False
 
@@ -14,6 +15,31 @@ def _package_version() -> str:
         return version("gitcast")
     except PackageNotFoundError:
         return "development"
+
+
+def _hotkey_status() -> tuple[bool, str | None]:
+    macos = sys.platform == "darwin"
+    linux = sys.platform.startswith("linux")
+    if linux:
+        backend = os.getenv("PYNPUT_BACKEND_KEYBOARD") or os.getenv("PYNPUT_BACKEND")
+        if backend in (None, "", "xorg") and not os.getenv("DISPLAY"):
+            if os.getenv("WAYLAND_DISPLAY"):
+                return False, "Use an XWayland session with DISPLAY set; hotkeys are limited to XWayland apps."
+            return False, "Run in an X11 session with DISPLAY set."
+
+    try:
+        import_module("pynput")
+        trusted = not macos or import_module("Quartz").AXIsProcessTrusted()
+    except Exception:
+        # Optional desktop backends can fail to import with platform-specific exceptions.
+        if macos:
+            return False, "Install pynput and allow your terminal under Privacy & Security > Accessibility."
+        if linux:
+            return False, "Install pynput and run in a supported X11 session with DISPLAY set."
+        return False, "Install pynput and run in a supported desktop session."
+    if not trusted:
+        return False, "Allow your terminal in System Settings > Privacy & Security > Accessibility."
+    return True, None
 
 
 def _run_doctor() -> None:
@@ -31,6 +57,10 @@ def _run_doctor() -> None:
     print(f"Tesseract OCR: {'OK' if tesseract['available'] else 'MISSING'}")
     if not tesseract["available"]:
         print(f"  {tesseract['message']}")
+    hotkey_ready, hotkey_hint = _hotkey_status()
+    print(f"Global hotkeys: {'OK' if hotkey_ready else 'UNAVAILABLE'}")
+    if hotkey_hint:
+        print(f"  {hotkey_hint}")
     print("Publishing: configure Twitter keys only when you are ready to post directly to X")
     print(f"GitHub PR publish: {'OK' if GITHUB_TOKEN else 'TOKEN MISSING (optional)'}")
     if not GITHUB_TOKEN:

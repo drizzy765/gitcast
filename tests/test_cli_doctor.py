@@ -6,14 +6,8 @@ from unittest.mock import patch
 
 class TestDoctorGitHub(unittest.TestCase):
     def _run(self, token):
-        import sys
-        import types
-        import core.cloud_client
         from cli.gitcast import _run_doctor
 
-        ocr = types.ModuleType("core.ocr")
-        ocr.get_tesseract_status = lambda: {"available": True, "message": ""}
-        sys.modules["core.ocr"] = ocr
         output = io.StringIO()
         with patch("core.cloud_client.check_server_health", return_value={"status": "ok"}):
             with patch("core.ocr.get_tesseract_status", return_value={"available": True, "message": ""}):
