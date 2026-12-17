@@ -160,24 +160,59 @@ def filter_browser_chrome(text: str) -> str:
         r'^\W{1,3}$',           # lines of just symbols
         r'^[a-z]{1,2}$',        # 1-2 char garbage
         r'bookmark',
-        r'localhost:\d+',
+        r'^(?:https?://)?localhost:\d+(?:/\S*)?$',  # localhost URL line
         r'^\d+:\d+\s*(AM|PM)?$', # clock/time
         r'gmail|youtube|maps$',  # bookmark bar entries
         r'ask\s*(gemini|chatgpt|claude)',
         r'^[●○✓✗→←↑↓]+$',
     ]
 
+    # Short code lines such as "if" or braces are not icon garbage.
+    short_code_tokens = {
+        "if", "in", "or", "is", "as", "do", "fn",
+    }
+    code_punctuation = set("=([.")
+
+    def is_code_token(line: str) -> bool:
+        return bool(re.fullmatch(r'[{};]+', line)) or line in short_code_tokens
+
+    def has_digit_next_to_code_punctuation(line: str) -> bool:
+        for i, c in enumerate(line):
+            if not c.isdigit():
+                continue
+            if i > 0 and line[i - 1] in code_punctuation:
+                return True
+            if i + 1 < len(line) and line[i + 1] in code_punctuation:
+                return True
+        return False
+
+    def has_code_or_prose_signal(line: str) -> bool:
+        # A line needs a letter, or a digit next to code punctuation.
+        # Digits alone ("404", "--- 1 ---") and badges such as
+        # ")))[][]]123" are OCR icon leftovers, not text.
+        return any(c.isalpha() for c in line) or (
+            has_digit_next_to_code_punctuation(line)
+        )
+
     for line in lines:
         stripped = line.strip()
+        if not stripped:
+            continue
+        if is_code_token(stripped):
+            cleaned.append(stripped)
+            continue
         if len(stripped) < 3:
+            # Keep very short code fragments such as ".5" or "(1".
+            if has_digit_next_to_code_punctuation(stripped):
+                cleaned.append(stripped)
             continue
         if any(re.search(p, stripped, re.IGNORECASE)
                for p in noise_patterns):
             continue
-        # skip lines that are mostly symbols/garbage
-        alpha_ratio = sum(c.isalpha() for c in stripped) / \
-            max(len(stripped), 1)
-        if alpha_ratio < 0.5:
+        # The old alpha-ratio threshold dropped legitimate code lines such
+        # as "x = 42"; keep lines that look like prose or code, but still
+        # drop icon/badge leftovers that only contain digits or symbols.
+        if not has_code_or_prose_signal(stripped):
             continue
         cleaned.append(stripped)
 
