@@ -181,10 +181,13 @@ class TestRoutesIntegration(unittest.TestCase):
         response = self.client.post("/api/waitlist", json={"email": "Dev@Example.com"})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(response.json()["success"])
-        upsert = mock_create_client.return_value.table.return_value.upsert
+        table = mock_create_client.return_value.table
+        table.assert_called_once_with("waitlist")
+        upsert = table.return_value.upsert
         upsert.assert_called_once_with(
             {"email": "dev@example.com", "source": "landing"}, on_conflict="email"
         )
+        upsert.return_value.execute.assert_called_once_with()
 
 
 if __name__ == "__main__":
