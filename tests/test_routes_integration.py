@@ -174,6 +174,21 @@ class TestRoutesIntegration(unittest.TestCase):
         mock_publish.assert_called_once()
         mock_save.assert_awaited()
 
+    @patch("storage.supabase_client.create_client")
+    @patch("config.settings.SUPABASE_SERVICE_KEY", "service-key", create=True)
+    @patch("config.settings.SUPABASE_URL", "https://example.supabase.co", create=True)
+    def test_waitlist_saves_email(self, mock_create_client):
+        response = self.client.post("/api/waitlist", json={"email": "Dev@Example.com"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["success"])
+        table = mock_create_client.return_value.table
+        table.assert_called_once_with("waitlist")
+        upsert = table.return_value.upsert
+        upsert.assert_called_once_with(
+            {"email": "dev@example.com", "source": "landing"}, on_conflict="email"
+        )
+        upsert.return_value.execute.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()

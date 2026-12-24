@@ -17,6 +17,7 @@ from storage.metrics import get_metrics, save_metrics
 from storage.insights import calculate_insights
 from storage.tone_memory import save_rating
 from storage.key_manager import encrypt_key, mask_key
+from storage.supabase_client import get_client
 from core.codebase_reader import summarise_for_prompt
 from config.settings import (
     DEFAULTS,
