@@ -115,7 +115,6 @@ class CapturePopup:
     def _bind_keys(self):
         self.root.bind("<Return>", self._handle_submit)
         self.root.bind("<Escape>", self._handle_dismiss)
-        self.root.bind("<FocusOut>", self._handle_focus_out)
         self.root.protocol("WM_DELETE_WINDOW", self._handle_dismiss)
 
     def _handle_submit(self, event=None):
@@ -149,7 +148,7 @@ class CapturePopup:
 
 # ── Public interface ──────────────────────────────────────────────────────────
 
-def show_popup(on_submit, on_dismiss, prompt_text=None):
+def show_popup(on_submit, on_dismiss, prompt_text=None, on_error=None):
     """
     Shows the capture popup in a new thread so it doesn't block
     the hotkey listener or the tray process.
@@ -160,7 +159,10 @@ def show_popup(on_submit, on_dismiss, prompt_text=None):
             popup.show()
         except Exception as e:
             print(f"[Gitcast] Popup display error: {e}")
-            on_dismiss()
+            if on_error:
+                on_error()
+            else:
+                on_dismiss()
 
     thread = threading.Thread(target=run, daemon=True)
     thread.start()

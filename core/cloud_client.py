@@ -172,6 +172,12 @@ async def cloud_generate_article(payload: dict) -> str:
     url = f"{GITCAST_API_URL}/api/article/generate"
     headers = get_headers()
 
+    project_context = payload.get("project_context", "") or ""
+    if payload.get("include_codebase") and payload.get("repo_map"):
+        project_context = (project_context + "\n\n" + payload.get("repo_map", "")).strip()
+    if payload.get("changed_files"):
+        project_context = (project_context + "\n\n" + payload.get("changed_files", "")).strip()
+
     clean = {
         "narrative": payload.get("narrative", ""),
         "readme_content": payload.get("readme_content", ""),
@@ -179,7 +185,10 @@ async def cloud_generate_article(payload: dict) -> str:
         "tech_stack": payload.get("tech_stack", ""),
         "project_name": payload.get("project_name", ""),
         "sprint_log": payload.get("sprint_log", []),
-        "project_context": payload.get("project_context", ""),
+        "project_context": project_context,
+        "include_codebase": bool(payload.get("include_codebase", False)),
+        "repo_map": payload.get("repo_map", ""),
+        "changed_files": payload.get("changed_files", ""),
     }
     key = _byok_key()
     if key:

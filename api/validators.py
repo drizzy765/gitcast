@@ -27,7 +27,7 @@ def sanitize_text(text: str) -> str:
     clean = str(text).strip()
     clean = CONTROL_CHARS.sub("", clean)
     clean = HTML_TAGS.sub("", clean)
-    return clean[:2000]
+    return clean[:12000]
 
 
 def sanitize_path(path: str) -> str:

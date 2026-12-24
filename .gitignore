@@ -1,9 +1,12 @@
 .env
 config/auth_sessions.json
+config/session_token.txt
+config/anonymous_id.txt
 __pycache__/
 *.pyc
 .DS_Store
 venv/
+.venv/
 *.egg-info/
 dist/
 build/

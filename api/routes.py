@@ -17,8 +17,8 @@ from storage.metrics import get_metrics, save_metrics
 from storage.insights import calculate_insights
 from storage.tone_memory import save_rating
 from storage.key_manager import encrypt_key, mask_key
-from storage.supabase_client import get_client
-from core.codebase_reader import summarise_for_prompt
+from storage.supabase_client import get_client, is_configured as supabase_configured
+from core.context import assemble_generation_payload, collect_working_context
 from config.settings import (
     DEFAULTS,
     get_twitter_plan,
@@ -486,7 +486,10 @@ def update_ai_key(request: Request, body: ProviderKeyUpdate, user_id: str = Depe
             track("api_key_added", {"provider": provider, "storage": "local"})
             return {"success": True, "provider": provider, "key_preview": mask_key(key)}
 
-        get_client().table("api_keys").upsert(
+        client = get_client()
+        if client is None:
+            return {"success": False, "error": "Cloud key storage is not configured on this local install"}
+        client.table("api_keys").upsert(
             {
                 "user_id": user_id,
                 "provider": provider,
@@ -514,7 +517,10 @@ def remove_ai_key(request: ProviderKeyRemove, user_id: str = Depends(get_current
             stream_log("Keys", "OK", f"{provider} key removed locally")
             return {"success": True}
 
-        get_client().table("api_keys").delete().eq("user_id", user_id).eq("provider", provider).execute()
+        client = get_client()
+        if client is None:
+            return {"success": False, "error": "Cloud key storage is not configured on this local install"}
+        client.table("api_keys").delete().eq("user_id", user_id).eq("provider", provider).execute()
         _reload_key_runtime()
         stream_log("Keys", "OK", f"{provider} key removed")
         return {"success": True}
@@ -558,7 +564,16 @@ def add_to_waitlist(request: WaitlistRequest):
         raise HTTPException(status_code=400, detail="Invalid email format")
     
     try:
-        get_client().table("waitlist").upsert({"email": email, "source": "landing"}, on_conflict="email").execute()
+        if supabase_configured():
+            client = get_client()
+            if client is not None:
+                client.table("waitlist").upsert({"email": email, "source": "landing"}, on_conflict="email").execute()
+                return {"success": True, "message": "you're on the list"}
+        WAITLIST_FILE.parent.mkdir(parents=True, exist_ok=True)
+        existing = WAITLIST_FILE.read_text(encoding="utf-8") if WAITLIST_FILE.exists() else ""
+        if email not in existing.splitlines():
+            with open(WAITLIST_FILE, "a", encoding="utf-8") as handle:
+                handle.write(email + "\n")
         return {"success": True, "message": "you're on the list"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to join waitlist: {e}")
@@ -853,17 +868,17 @@ async def cli_trigger(request: CliTriggerRequest, user_id: str = Depends(get_cur
     """Triggers a capture workflow with a specific thought from the CLI."""
     from core.capture import run_capture
     from core.ocr import run_ocr
-    from api.payload import build_payload
     from ai.generator import generate_posts
     
     try:
         capture = await asyncio.to_thread(run_capture)
         ocr = await asyncio.to_thread(run_ocr, capture["screenshot"]["path"])
         
-        payload = build_payload(
+        payload = assemble_generation_payload(
             raw_thought=sanitize_text(request.thought),
             ocr_result=ocr,
             capture_result=capture,
+            working_dir=capture.get("working_dir"),
         )
         
         payload["use_vision_fallback"] = False
@@ -890,7 +905,6 @@ async def ui_trigger_capture(request: CaptureTriggerRequest, user_id: str = Depe
     """Triggers a capture workflow from the UI."""
     from core.capture import run_capture
     from core.ocr import run_ocr
-    from api.payload import build_payload
     from ai.generator import generate_posts
     
     stream_log("API", "INFO", f"ui_trigger_capture triggered with delay={request.delay}s")
@@ -906,10 +920,11 @@ async def ui_trigger_capture(request: CaptureTriggerRequest, user_id: str = Depe
         stream_log("API", "INFO", f"Step 2/4: OCR completed. Text length: {len(detected_text)} characters.")
         
         stream_log("API", "INFO", "Step 3/4: Building payload for AI generation...")
-        payload = build_payload(
+        payload = assemble_generation_payload(
             raw_thought="",
             ocr_result=ocr,
             capture_result=capture,
+            working_dir=capture.get("working_dir"),
         )
         
         payload["use_vision_fallback"] = False
@@ -1106,6 +1121,25 @@ async def diagnose_connectivity(user_id: str = Depends(get_current_user)):
 @router.post("/article/generate")
 async def generate_article_endpoint(request: Request):
     body = await request.json()
+    from core.capture import detect_working_directory
+
+    repo_path = body.get("repo_path") or detect_working_directory()
+    include_codebase = bool(body.get("include_codebase"))
+    ctx = collect_working_context(repo_path)
+    body.setdefault("narrative", "")
+    body["readme_content"] = body.get("readme_content") or ctx.get("readme_content", "")
+    body["tech_stack"] = body.get("tech_stack") or ctx.get("tech_stack", "")
+    body["project_name"] = body.get("project_name") or ctx.get("project_name", "")
+    body["all_docs"] = body.get("all_docs") or ctx.get("all_docs", "")
+    project_context = body.get("project_context") or ctx.get("project_context", "")
+    if include_codebase:
+        project_context = "\n\n".join(
+            part for part in [project_context, ctx.get("repo_map", ""), ctx.get("changed_files", "")] if part
+        )
+        body["repo_map"] = ctx.get("repo_map", "")
+        body["changed_files"] = ctx.get("changed_files", "")
+    body["project_context"] = project_context
+    body["include_codebase"] = include_codebase
     article = await generate_article(body)
     if not article or article.startswith("[Error]"):
         raise HTTPException(
