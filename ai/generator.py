@@ -5,8 +5,18 @@ All AI generation routes through the Gitcast
 cloud server at gitcast-api.onrender.com.
 No direct provider calls exist in this file.
 """
-import asyncio
 from core.log_stream import stream_log
+
+
+def _fallback_thought(payload: dict) -> str:
+    thought = (payload.get("raw_thought") or "").strip()
+    if thought:
+        return thought
+    narrative = (payload.get("narrative") or "").strip()
+    if narrative:
+        return narrative
+    name = (payload.get("project_name") or "").strip() or "this project"
+    return f"Working on {name}"
 
 
 async def generate_posts(payload: dict) -> dict:
@@ -19,10 +29,8 @@ async def generate_posts(payload: dict) -> dict:
     stream_log("GENERATOR", "INFO",
         "sending to Gitcast cloud server...")
 
-    # clean payload — only send what server needs
     clean = {
-        "raw_thought": payload.get(
-            "raw_thought", ""),
+        "raw_thought": _fallback_thought(payload),
         "ocr_text": payload.get("ocr_text", ""),
         "git_diff": payload.get("git_diff", ""),
         "git_diff_available": payload.get(
@@ -34,6 +42,9 @@ async def generate_posts(payload: dict) -> dict:
             "format_keys",
             ["x_post", "linkedin",
              "pr_desc", "quick_win"]),
+        "use_vision_fallback": payload.get(
+            "use_vision_fallback", False),
+        "screenshot_b64": payload.get("screenshot_b64"),
         "project_name": payload.get(
             "project_name", ""),
         "readme_content": payload.get(
@@ -42,7 +53,15 @@ async def generate_posts(payload: dict) -> dict:
             "tech_stack", ""),
         "project_type": payload.get(
             "project_type", ""),
-        "all_docs": payload.get("all_docs", ""),
+        "all_docs": payload.get("all_docs", "") or payload.get("doc_summaries", ""),
+        "project_context": payload.get("project_context", ""),
+        "package_info": payload.get("package_info", ""),
+        "doc_summaries": payload.get("doc_summaries", ""),
+        "recent_commits": payload.get("recent_commits", ""),
+        "main_language": payload.get("main_language", ""),
+        "repo_map": payload.get("repo_map", ""),
+        "changed_files": payload.get("changed_files", ""),
+        "working_dir": payload.get("working_dir", ""),
     }
 
     results = await cloud_generate(clean)
@@ -95,6 +114,9 @@ async def generate_article(payload: dict) -> str:
             "sprint_log", []),
         "project_context": payload.get(
             "project_context", ""),
+        "include_codebase": payload.get("include_codebase", False),
+        "repo_map": payload.get("repo_map", ""),
+        "changed_files": payload.get("changed_files", ""),
     }
 
     result = await cloud_generate_article(clean)

@@ -30,6 +30,8 @@ jobs:
           python -m py_compile core/trigger.py
           python -m py_compile core/capture.py
           python -m py_compile core/ocr.py
+          python -m py_compile core/context.py
+          python -m py_compile core/codebase_reader.py
           python -m py_compile ai/prompts.py
           python -m py_compile ai/generator.py
           python -m py_compile storage/logger.py
@@ -39,7 +41,7 @@ jobs:
         run: |
           if grep -r "<<<<<<< HEAD\|=======\|>>>>>>>" \
             --include="*.py" --include="*.html" \
-            --exclude-dir=".git" .; then
+            --exclude-dir=".git" --exclude-dir=".venv" .; then
             echo "MERGE CONFLICTS FOUND"
             exit 1
           fi
@@ -62,7 +64,7 @@ jobs:
 
       - name: Lint with flake8
         run: |
-          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics || echo "Flake8 check completed"
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=.git,__pycache__,.venv,venv,dist,build
 
   test:
     runs-on: ubuntu-latest
@@ -82,5 +84,4 @@ jobs:
       - name: Run tests
         run: |
           python -m pytest tests/ -v \
-            --ignore=tests/test_ocr_fix.py \
-            || echo "Some tests failed - review output"
+            --ignore=tests/test_ocr_fix.py

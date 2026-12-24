@@ -21,7 +21,8 @@ def build_payload(
     if format_keys is None:
         format_keys = ["deep_tech", "linkedin", "pr_generator", "quick_win"]
 
-    narrative = get_project_narrative()
+    working_dir = capture_result.get("working_dir") or (project_ctx or {}).get("working_dir")
+    narrative = get_project_narrative(working_dir) if working_dir else get_project_narrative()
     git_diff = capture_result.get("git_diff", {"diff": "", "success": False})
     
     # Handle single or multi-shot
@@ -75,6 +76,12 @@ def build_payload(
         payload["package_info"] = project_ctx.get("package_info", "")
         payload["doc_summaries"] = project_ctx.get("doc_summaries", "")
         payload["recent_commits"] = project_ctx.get("recent_commits", "")
+        payload["repo_map"] = project_ctx.get("repo_map", "")
+        payload["changed_files"] = project_ctx.get("changed_files", "")
+        payload["project_context"] = project_ctx.get("project_context", "")
+        payload["all_docs"] = project_ctx.get("all_docs", "") or project_ctx.get("doc_summaries", "")
+        if not payload.get("working_dir"):
+            payload["working_dir"] = project_ctx.get("working_dir", "")
 
     # build the structured user message
     user_message = _build_user_message(
@@ -142,8 +149,15 @@ def _build_user_message(
     package_info = payload.get("package_info", "").strip()
     doc_summaries = payload.get("doc_summaries", "").strip()
     recent_commits = payload.get("recent_commits", "").strip()
+    main_language = payload.get("main_language", "").strip()
+    repo_map = payload.get("repo_map", "").strip()
+    changed_files = payload.get("changed_files", "").strip()
+    project_context = payload.get("project_context", "").strip()
 
-    if narrative or readme or tech_stack or package_info or recent_commits or doc_summaries:
+    if (
+        narrative or readme or tech_stack or package_info or recent_commits
+        or doc_summaries or repo_map or changed_files or project_context
+    ):
         context_lines = [
             "## BACKGROUND (use to understand the project and create highly specific, technical posts — do NOT reproduce these headers or this section in your output):"
         ]
@@ -151,6 +165,8 @@ def _build_user_message(
             context_lines.append(f"Project name: {project_name}")
         if tech_stack:
             context_lines.append(f"Tech stack: {tech_stack}")
+        if main_language:
+            context_lines.append(f"Main language: {main_language}")
         if package_info:
             context_lines.append(f"Package info & dependencies:\n{package_info[:800]}")
         if recent_commits:
@@ -169,6 +185,12 @@ def _build_user_message(
             context_lines.append(f"README summary: {clean_readme[:600]}")
         if doc_summaries:
             context_lines.append(f"Project docs:\n{doc_summaries[:600]}")
+        if repo_map:
+            context_lines.append(f"Repository map:\n{repo_map[:2500]}")
+        if changed_files:
+            context_lines.append(f"New and changed files:\n{changed_files[:2500]}")
+        if project_context and not repo_map:
+            context_lines.append(f"Project context:\n{project_context[:2500]}")
 
         parts.append("\n".join(context_lines))
 
@@ -263,16 +285,23 @@ def validate_payload(payload: dict) -> tuple[bool, list[str]]:
     ocr_text = payload.get("ocr_text", "").strip()
     git_diff = payload.get("git_diff", "").strip()
     git_diff_available = payload.get("git_diff_available", False)
+    repo_context = (
+        (payload.get("changed_files") or "")
+        + (payload.get("repo_map") or "")
+        + (payload.get("project_context") or "")
+        + (payload.get("readme_content") or "")
+    ).strip()
 
     is_generic_thought = (
         raw_thought.lower() in GENERIC_THOUGHTS or
         len(raw_thought) < 5
     )
     has_real_ocr = len(ocr_text) >= 80
-    has_diff = git_diff_available and len(git_diff) > 20
+    has_diff = (git_diff_available and len(git_diff) > 20) or len(git_diff) > 20
+    has_repo_context = len(repo_context) > 40
 
     # BLOCK generation if all three are weak
-    if is_generic_thought and not has_real_ocr and not has_diff:
+    if is_generic_thought and not has_real_ocr and not has_diff and not has_repo_context:
         return False, [
             "Not enough context to generate a post. Please:\n"
             "1. Capture from your code editor (not a browser)\n"

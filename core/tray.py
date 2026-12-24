@@ -47,7 +47,6 @@ def run_tray(trigger_callback):
     _icon.run()
 
 def stop_tray():
-    global _icon
     stop_hotkey_listener()
     if _icon:
         _icon.stop()

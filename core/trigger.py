@@ -2,8 +2,8 @@ import threading
 import asyncio
 from core.capture import run_capture, detect_working_directory
 from core.ocr import run_ocr
-from core.project_reader import read_project_context, detect_gitcast_window
-from api.payload import build_payload
+from core.project_reader import detect_gitcast_window
+from core.context import assemble_generation_payload, collect_working_context, fallback_thought
 from ui.popup import show_popup
 from config.settings import is_sprint_mode, get_project_narrative, set_project_narrative
 from storage.sprint import log_sprint_capture
@@ -47,11 +47,11 @@ def _generate_and_open(raw_thought, capture, ocr, project_ctx):
 
 def _generate_and_show(raw_thought, capture, ocr, project_ctx):
     # Step 5: build_payload()
-    payload = build_payload(
+    payload = assemble_generation_payload(
         raw_thought=raw_thought,
         ocr_result=ocr,
         capture_result=capture,
-        project_ctx=project_ctx,
+        working_dir=(capture or {}).get("working_dir") or (project_ctx or {}).get("working_dir"),
     )
     payload["use_vision_fallback"] = False
     payload["screenshot_b64"] = None
@@ -118,7 +118,7 @@ def _run_trigger():
 
     # Step 1: read_project_context()
     working_dir = detect_working_directory()
-    project_ctx = read_project_context(working_dir)
+    project_ctx = collect_working_context(working_dir)
 
     if project_ctx.get("readme_content"):
         print(f"[Trigger] README found for: {project_ctx['project_name']}")
@@ -195,8 +195,14 @@ def _run_trigger():
         def on_dismiss():
             print("[Trigger] popup dismissed")
 
+        def on_popup_error():
+            thought = fallback_thought("", project_ctx, working_dir)
+            print("[Trigger] popup unavailable — generating from repository context")
+            _generate_and_show(thought, capture, ocr, project_ctx)
+
         show_popup(
             on_submit=on_submit,
             on_dismiss=on_dismiss,
-            prompt_text="What are you building? (saved for future captures)"
+            prompt_text="What are you building? (saved for future captures)",
+            on_error=on_popup_error,
         )

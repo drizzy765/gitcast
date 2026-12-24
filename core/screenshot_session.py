@@ -233,15 +233,16 @@ class ScreenshotSession:
 
     def save_session_and_generate(self):
         """Background generation of post variations."""
-        from api.payload import build_payload
+        from core.context import assemble_generation_payload
         from ai.generator import generate_posts
         import asyncio
 
-        payload = build_payload(
+        payload = assemble_generation_payload(
             raw_thought="",
-            ocr_result={}, 
+            ocr_result={},
             capture_result={"working_dir": self.working_dir, "git_diff": self.git_diff, "screenshot": self.screenshots[0]},
-            multi_screenshots=self.screenshots
+            working_dir=self.working_dir,
+            multi_screenshots=self.screenshots,
         )
         
         draft_data = {
