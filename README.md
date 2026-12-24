@@ -176,6 +176,15 @@ Gitcast routes each post format to the optimal provider for performance and outp
 
 Gitcast posts an AI-generated PR description to the open pull request for your current branch using the GitHub REST API. Comment is the default. You can replace the PR body instead. The token stays in your local env file.
 
+### Setup: Post a PR description to GitHub
+
+1. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens) limited to the repositories you want to publish to, with **Metadata: Read-only** and **Pull requests: Read and write**. No Contents, Administration, or Workflows access is needed.
+2. Run `gitcast --setup` and add `GITHUB_TOKEN=github_pat_...` to the env file it opens (usually `~/.gitcast/.env`).
+3. Run `gitcast --doctor` and confirm it reports `GitHub PR publish: OK`.
+4. On a branch that has an open pull request, generate a post, open the **PR_DESC** tab, and click **POST_TO_PR** to post the description as a comment on that PR. Use **Replace PR body** instead if you want to overwrite the PR description.
+
+If no token is set, or the branch has no open pull request, Gitcast copies the description to your clipboard instead.
+
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request or open an Issue on [GitHub](https://github.com/drizzy765/gitcast).
